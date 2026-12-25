@@ -12,7 +12,7 @@ Every file in Soulvee OS: why it exists, and what breaks without it. Files marke
 - `.env.example`: a template listing every setting. Without it, you'd have to guess the setting names.
 - `.env` (not in GitHub): your real keys and settings. Without it, the app runs with AI and publishing off.
 - `.gitignore`: keeps `.env`, `data/`, `node_modules/` and test results out of GitHub. Without it, your keys could end up in the public repository.
-- `.dockerignore`: keeps your keys, data and tests out of the Docker image. Without it, secrets could be packed into the image.
+- `.dockerignore`: keeps your keys, data, tests and the demo out of the Docker image. Without it, secrets could be packed into the image.
 - `Dockerfile`: the recipe for packaging the app with Docker for hosting. Without it, Docker hosting isn't possible.
 - `data/` (not in GitHub): the server's private files: connected accounts and their sign-in tokens, the inbox, the posting queue, autopilot settings and drafts, and hosted images. Without it, connected accounts and queued posts are lost.
 - `node_modules/` (not in GitHub): the installed libraries, rebuilt by `npm install`. Without it, the server won't start.
@@ -73,6 +73,11 @@ Without one of these, that platform disappears from Accounts; the others keep wo
 
 Without these, the knowledge lives only in someone's head.
 
+## demo/: npm run demo
+
+- `run.js`: the `npm run demo` command. It starts the pretend services and a demo server that keeps its data in a temporary folder, connects 16 pretend accounts, sends 7 pretend messages, opens your browser, and deletes everything when you press Ctrl+C. Without it, there's no demo.
+- `sample-data.js`: the sample business (clients, deals, invoices, payments, tasks and history), dated relative to today so it never looks out of date. Without it, the demo opens empty.
+
 ## test/: the automatic checks
 
 - `run.js`: the test runner. It starts fresh stand-ins and servers for each suite, runs it and prints the results. Without it, `npm test` doesn't work.
@@ -83,7 +88,10 @@ Without these, the knowledge lives only in someone's head.
 - `suites/crm.js`: contacts, follow-ups, the timeline and CSV import and export, in a browser.
 - `suites/accounts-ui.js`: the Accounts and Inbox tabs on desktop and phone, in a browser.
 - `suites/full.js`: deals, invoices and payments, Setup, the backup reminder, backup and restore, the AI lock and offline use, in a browser.
+- `suites/demo.js`: `npm run demo`, used in a browser, plus proof it can't reach your keys, your `data` folder or records already in your browser.
 - `stand-ins/claude.js`, `social.js`, `media.js`, `platforms.js`: pretend versions of Claude, Buffer and webhooks, OpenAI and Cloudinary, and every platform, so the tests never touch anything real. Without them, the tests can't run.
+- `stand-ins/env.js`: the stand-ins' addresses and the pretend keys and settings, shared by the tests and the demo. Without it, neither can start the stand-ins.
+- `stand-ins/demo-replies.js`: the pretend Claude's sample answers for the demo: posts, offers, emails, inbox replies and the AI Agent's summary of the demo's numbers. Without it, the demo's AI buttons give test replies.
 - `stand-ins/sample.jpg`: a tiny image the stand-ins hand out.
 - `output/` (not in GitHub): the list of checks, screenshots and server logs from the latest run.
 
@@ -116,4 +124,4 @@ Without a suite, the features it covers can break without anyone noticing.
 - **AI sub-agent**: the AI Agent and the tools it can use.
 - **Learn**: skill tracks and lessons.
 - **Setup**: company details, tax rates, backup and restore.
-- **App shell**: the tabs, navigation and the parts every screen shares.
+- **App shell**: the tabs, navigation and the parts every screen shares, including the Demo strip that `npm run demo` shows.

@@ -285,8 +285,38 @@
   /* ---------- backup / restore, status ---------- */
   // Noting the backup date can fail when browser storage is full or blocked; the backup file is unaffected.
   const remember = when => { try { localStorage.setItem(LAST_BACKUP, when); } catch (e) { /* nothing to undo */ } };
+
+  /* ---------- demo (npm run demo) ---------- */
+  // The demo server names its run. This browser loads the sample business only when it holds nothing for
+  // this address, or an earlier demo's sample; anything else counts as real records and is never replaced.
+  // A normal server clears the demo's marker, so a later demo can't take real records for its own.
+  const DEMO = 'soulvee-os:demo';
+  const marker = () => { try { return localStorage.getItem(DEMO) || ''; } catch (e) { return ''; } };
+  const mark = run => { try { if (run) localStorage.setItem(DEMO, run); else localStorage.removeItem(DEMO); } catch (e) { /* storage blocked: nothing to mark */ } };
+  const ours = () => !!marker() || !Object.values(state.collections).some(col => Object.keys(col).length);
+  async function loadSample(run) {
+    const sample = await api('GET', '/api/demo/sample');
+    commit(() => { state = clean(sample); });
+    remember(sample.exportedAt);
+    mark(run);
+  }
+  const demo = checkAI().then(h => {
+    const run = (h && h.demo && h.demo.run) || '';
+    if (!run) { if (h && h.ok && marker()) mark(''); return { on: false }; }
+    if (marker() === run) return { on: true, run };
+    if (!ours()) return { on: true, run, blocked: true };
+    return loadSample(run).then(() => ({ on: true, run, loaded: true }), e => ({ on: true, run, error: e.message }));
+  });
+
   window.SoulveeOS = {
     allowed,
+    demo: () => demo,
+    // "Start over" in the demo banner: the sample business again, exactly as it began.
+    async demoReset() {
+      const d = await demo;
+      if (!d.on || !ours()) throw new Error('Only the demo’s own sample records can be reset.');
+      await loadSample(d.run);
+    },
     exportData() {
       const blob = new Blob([JSON.stringify({ app: 'soulvee-os', exportedAt: new Date().toISOString(), ...state }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');

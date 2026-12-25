@@ -35,6 +35,8 @@ To check everything works, run `npm test` (the server checks, about 10 seconds) 
 
 Without any keys the app still works. AI features stay off, and posts are copied and posted by hand.
 
+To try it or show it to someone, run `npm run demo`. It opens a safe copy at http://localhost:8780 with a sample business, 16 pretend accounts, 7 inbox messages and a pretend Claude, so every button works and nothing is real. It never reads `.env`, keeps its server data in a temporary folder it deletes when you press Ctrl+C, and never replaces records already in your browser. See "Show it to someone" in [docs/OWNERS-GUIDE.md](docs/OWNERS-GUIDE.md).
+
 On a phone, open the URL and choose **Add to Home Screen** (or **Install app**) to use it like an app. After the first visit it also opens without a connection, as long as it's served over https or from localhost. AI, images and publishing only work on the computer running Soulvee OS until you set `SOULVEE_ACCESS_TOKEN`; then open the app once on the phone with `?token=YOUR_TOKEN`.
 
 ## Settings (.env)
@@ -148,7 +150,8 @@ The Gmail lead radar and saving drafts straight into Gmail need claude.ai connec
 - `lib/images.js`: images from briefs (OpenAI), hosted on Cloudinary or this server.
 - `lib/store.js`: the JSON file store for accounts, the inbox, the queue and the autopilot.
 - `public/sw.js`: makes the app open offline. If you add a file the app needs to start, list it there and bump `CACHE`.
+- `demo/`: `npm run demo`. `run.js` starts the stand-ins (the Claude one with `--demo`, so it gives the sample answers in `test/stand-ins/demo-replies.js`) and a server in demo mode (`SOULVEE_DEMO=1`), which refuses to start unless `.env` is skipped and its data folder isn't `data/`. `sample-data.js` is the sample business, dated relative to today; the browser loads it only into an empty store or an earlier demo's.
 
-- `test/`: the automatic checks. `run.js` gives each suite in `suites/` fresh stand-ins (`stand-ins/`) and a fresh server with an empty data folder and no `.env`. Run `npm test` before every commit and `npm run test:browser` before every push; GitHub runs both on every change to this folder.
+- `test/`: the automatic checks. `run.js` gives each suite in `suites/` fresh stand-ins (`stand-ins/`, with their settings in `stand-ins/env.js`, shared with the demo) and a fresh server with an empty data folder and no `.env`. The `demo` suite starts `npm run demo` itself. Run `npm test` before every commit and `npm run test:browser` before every push; GitHub runs both on every change to this folder.
 
 Styles are precompiled Tailwind in `public/vendor/app.css`. If you add new Tailwind classes, run `npm run build:css`.

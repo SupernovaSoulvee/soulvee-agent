@@ -2933,6 +2933,30 @@ async function withContact(store, deal) {
   return { ...deal, contactId: made.id };
 }
 
+// npm run demo: a strip across the top saying this is the demo, with Start over to bring the sample back.
+function DemoBanner({ demo, toast }) {
+  const [busy, setBusy] = useState(false);
+  const restart = async () => {
+    if (!confirm('Put the sample business back the way it started? What you changed in this demo is cleared.')) return;
+    setBusy(true);
+    try { await window.SoulveeOS.demoReset(); toast('The sample business is back to the start'); }
+    catch (e) { toast(e.message || 'Could not reset the demo'); }
+    setBusy(false);
+  };
+  const note = demo.blocked
+    ? `This browser already has records at this address, so the sample business wasn't loaded and nothing was changed. To see it, stop the demo and run: npm run demo -- --port ${(Number(location.port) || 8780) + 1}`
+    : demo.error
+      ? `The sample business couldn't be loaded (${demo.error}). Reload the page to try again.`
+      : html`<span className="sm:hidden">Sample business. Nothing is sent for real.</span><span className="hidden sm:inline">Sample business and pretend accounts. Nothing is posted, sent or charged for real.</span>`;
+  return html`<div role="status" aria-label="Demo" className="bg-amber-400 text-slate-900 text-xs">
+    <div className="max-w-6xl mx-auto px-4 py-1.5 flex items-center gap-3">
+      <span className="font-extrabold uppercase tracking-[0.18em] shrink-0">Demo</span>
+      <span className="flex-1 min-w-0">${note}</span>
+      ${!demo.blocked && html`<button onClick=${restart} disabled=${busy} className="shrink-0 px-2.5 py-1 rounded-lg font-semibold bg-slate-900/10 hover:bg-slate-900/20 disabled:opacity-50">${busy ? 'Resetting…' : 'Start over'}</button>`}
+    </div>
+  </div>`;
+}
+
 function App() {
   const [toastMsg, setToastMsg] = useState(null);
   const toastTimer = useRef(null);
@@ -2947,6 +2971,8 @@ function App() {
   const [unread, setUnread] = useState(0);
   const [inboxKey, setInboxKey] = useState(null);
   const [contactToOpen, setContactToOpen] = useState(null);
+  const [demo, setDemo] = useState(null);
+  useEffect(() => { window.SoulveeOS.demo().then(setDemo, () => {}); }, []);
   // After signing in on a platform, the server sends the browser back with what was connected.
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -3034,6 +3060,7 @@ function App() {
   const shellBg = 'min-h-screen ' + (dark ? 'bg-[radial-gradient(ellipse_at_top,_#2a1450_0%,_#0b0715_55%)]' : 'bg-[radial-gradient(ellipse_at_top,_#ede9fe_0%,_#f8fafc_55%)]');
   return html`<div className=${shellBg}>
     <header className="sticky top-0 z-40 backdrop-blur-xl border-b bg-white/75 border-slate-200 dark:bg-[#0b0715]/75 dark:border-white/10">
+      ${demo && demo.on && html`<${DemoBanner} demo=${demo} toast=${toast} />`}
       <div className="max-w-6xl mx-auto px-4 pt-3 pb-2">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">

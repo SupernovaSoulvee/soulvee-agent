@@ -18,43 +18,22 @@ const path = require('node:path');
 
 const APP = path.join(__dirname, '..');
 const OUTPUT = path.join(__dirname, 'output');
-const STAND_INS = path.join(__dirname, 'stand-ins');
-const SAMPLE = path.join(STAND_INS, 'sample.jpg');
+// The stand-ins and the settings that point a server at them, shared with npm run demo.
+const shared = require('./stand-ins/env');
 const LIMIT = 8 * 60 * 1000; // a suite still running after 8 minutes is stopped
 
 // The ports the tests use. They stay clear of 8787, Soulvee OS's usual port, so the tests can run while
-// your own copy is open. The suites and stand-ins use the same numbers: change them there too.
-// (8791 is used by the server suite to check the settings-file switch.)
-const PORT = { main: 8790, plain: 8785, locked: 8786, settings: 8791, claude: 8799, buffer: 8797, hook: 8796, media: 8794, platforms: 8792 };
-const local = port => `http://127.0.0.1:${port}`;
-const M = local(PORT.platforms);
-
-// Each stand-in: its file, what it's given, and the ports it answers on.
-const STAND_IN_LIST = [
-  ['claude.js', [String(PORT.claude)], [PORT.claude]],
-  ['social.js', [], [PORT.buffer, PORT.hook]],
-  ['media.js', [SAMPLE], [PORT.media]],
-  ['platforms.js', [String(PORT.platforms), SAMPLE], [PORT.platforms]],
-];
+// your own copy is open. The suites use the same numbers: change them there too. (8791 is used by the
+// server suite to check the settings-file switch, and 8780 by npm run demo, which the demo suite starts.)
+const PORT = { main: 8790, plain: 8785, locked: 8786, settings: 8791, demo: 8780, ...shared.PORTS };
+const STAND_IN_LIST = shared.standIns();
 
 // The servers under test. Every key is made up, and every address points at a stand-in.
 const SERVERS = {
   main: {
     port: PORT.main,
     env: {
-      ANTHROPIC_BASE_URL: local(PORT.claude), ANTHROPIC_API_KEY: 'sk-ant-test-key',
-      BUFFER_API_KEY: 'buf_test_key', BUFFER_API_URL: local(PORT.buffer) + '/',
-      SOCIAL_WEBHOOK_URL: local(PORT.hook) + '/hook', SOCIAL_WEBHOOK_SECRET: 's3cret',
-      OPENAI_API_KEY: 'sk-openai-test', SOULVEE_IMAGE_API_URL: local(PORT.media) + '/v1',
-      CLOUDINARY_URL: 'cloudinary://cloudkey:cloudsecret@democloud', CLOUDINARY_API_URL: local(PORT.media),
-      TELEGRAM_API_URL: `${M}/telegram`,
-      META_GRAPH_URL: `${M}/graph`, META_DIALOG_URL: `${M}/facebook`, META_APP_ID: 'metaapp', META_APP_SECRET: 'metasecret',
-      THREADS_API_URL: `${M}/threads`, THREADS_AUTH_URL: `${M}/threads/oauth/authorize`, THREADS_APP_ID: 'thapp', THREADS_APP_SECRET: 'thsecret',
-      X_API_URL: `${M}/x`, X_AUTH_URL: `${M}/x/i/oauth2/authorize`, X_CLIENT_ID: 'xclient', X_CLIENT_SECRET: 'xsecret',
-      LINKEDIN_API_URL: `${M}/linkedin`, LINKEDIN_AUTH_URL: `${M}/linkedin/oauth/v2`, LINKEDIN_CLIENT_ID: 'liclient', LINKEDIN_CLIENT_SECRET: 'lisecret',
-      LINKEDIN_SCOPES: 'openid,profile,w_member_social,w_organization_social,rw_organization_admin',
-      GOOGLE_API_URL: `${M}/google`, GOOGLE_AUTH_URL: `${M}/google/auth`, GOOGLE_TOKEN_URL: `${M}/google/token`, GOOGLE_CLIENT_ID: 'gclient', GOOGLE_CLIENT_SECRET: 'gsecret',
-      REDDIT_API_URL: `${M}/reddit`, REDDIT_AUTH_URL: `${M}/reddit-auth`,
+      ...shared.SERVER_ENV,
       // Faster timers, so scheduled posts, inbox checks and media processing happen within seconds.
       SOULVEE_SCHEDULER_MS: '1000', SOULVEE_INBOX_MS: '1000', SOULVEE_SLOW_POLL_MS: '1000', SOULVEE_MEDIA_POLL_MS: '50',
     },
@@ -62,7 +41,7 @@ const SERVERS = {
   // No AI key: the app still works, and explains why AI is off.
   plain: { port: PORT.plain, env: {} },
   // AI locked with an access token, and a key the Claude stand-in rejects.
-  locked: { port: PORT.locked, env: { ANTHROPIC_BASE_URL: local(PORT.claude), ANTHROPIC_API_KEY: 'sk-ant-rejected-key', SOULVEE_ACCESS_TOKEN: 'abc123' } },
+  locked: { port: PORT.locked, env: { ANTHROPIC_BASE_URL: shared.local(PORT.claude), ANTHROPIC_API_KEY: 'sk-ant-rejected-key', SOULVEE_ACCESS_TOKEN: 'abc123' } },
 };
 
 // The suites, quickest first. Browser suites need Playwright.
@@ -74,11 +53,11 @@ const SUITES = [
   { name: 'crm', browser: true, servers: ['main'], about: 'contacts, follow-ups, timeline and CSV import and export' },
   { name: 'accounts-ui', browser: true, servers: ['main'], about: 'the Accounts and Inbox tabs, on desktop and phone' },
   { name: 'full', browser: true, servers: ['plain', 'locked'], about: 'deals, invoices and payments, Setup, backup and restore, the AI lock and offline use' },
+  { name: 'demo', browser: true, servers: [], standIns: false, about: "npm run demo, and proof it can't touch your keys, data or records" },
 ];
 
 // Only what programs need to start is passed on. Keys in your terminal's settings never reach the tests.
-const KEEP = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR', 'APPDATA', 'LOCALAPPDATA', 'XDG_CACHE_HOME', 'PLAYWRIGHT_BROWSERS_PATH', 'NODE_PATH', 'LANG', 'TZ']);
-const BASE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => KEEP.has(k.toUpperCase())));
+const BASE_ENV = shared.cleanEnv();
 
 const NO_PLAYWRIGHT = `The browser checks need Playwright, a tool that drives a real browser. Install it once:
   npm install
@@ -157,8 +136,9 @@ async function runSuite(suite) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'soulvee-test-'));
   const kids = [];
   const ports = [];
-  for (const [file, args, listens] of STAND_IN_LIST) {
-    kids.push(start(path.join(STAND_INS, file), args, BASE_ENV, path.join(out, 'stand-ins.log')));
+  // A suite that starts its own services (the demo suite runs npm run demo) gets none from here.
+  for (const [file, args, listens] of suite.standIns === false ? [] : STAND_IN_LIST) {
+    kids.push(start(file, args, BASE_ENV, path.join(out, 'stand-ins.log')));
     ports.push(...listens);
   }
   for (const name of suite.servers) {

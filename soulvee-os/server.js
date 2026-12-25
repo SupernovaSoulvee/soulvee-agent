@@ -7,6 +7,17 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// npm run demo starts this server with SOULVEE_DEMO=1: the app then shows its demo banner and loads the
+// sample business from demo-sample.json in the data folder. Demo mode refuses to start unless .env is
+// skipped and the data folder is a separate one, so it never sees your keys, accounts or inbox. This check
+// comes before .env is read, so a demo can't read it even for a moment.
+const DEMO = process.env.SOULVEE_DEMO === '1';
+const REAL_DATA = path.join(__dirname, 'data');
+if (DEMO && (process.env.SOULVEE_ENV_FILE !== 'none' || path.resolve(process.env.SOULVEE_DATA_DIR || REAL_DATA).toLowerCase() === REAL_DATA.toLowerCase())) {
+  console.error('Demo mode needs SOULVEE_ENV_FILE=none and a data folder of its own. Start the demo with: npm run demo');
+  process.exit(1);
+}
+
 // Settings come from .env next to this file. SOULVEE_ENV_FILE points somewhere else, and "none" skips
 // it: the test runner sets "none" so tests can never pick up your real keys and accounts.
 if (process.env.SOULVEE_ENV_FILE !== 'none') loadEnv(path.resolve(process.env.SOULVEE_ENV_FILE || path.join(__dirname, '.env')));
@@ -24,8 +35,10 @@ const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '0.0.0.0';
 const ACCESS_TOKEN = process.env.SOULVEE_ACCESS_TOKEN || ''; // lets other devices use AI, images and publishing
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DATA_DIR = path.resolve(process.env.SOULVEE_DATA_DIR || path.join(__dirname, 'data'));
+const DATA_DIR = path.resolve(process.env.SOULVEE_DATA_DIR || REAL_DATA);
 const MAX_BODY = 2 * 1024 * 1024;
+
+const DEMO_RUN = DEMO ? crypto.randomUUID() : ''; // each demo start has its own name, so the browser knows to start fresh
 
 // Where platforms send people back after signing in, and where Meta sends webhooks.
 const BASE_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
@@ -329,7 +342,14 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/api/health') {
       const reason = aiBlock(req, url);
-      return send(res, 200, { ok: true, ai: !reason, reason: reason || undefined, model: ai.model, social: posts.status(), images: images.status() });
+      return send(res, 200, { ok: true, ai: !reason, reason: reason || undefined, model: ai.model, social: posts.status(), images: images.status(), demo: DEMO ? { run: DEMO_RUN } : undefined });
+    }
+    if (url.pathname === '/api/demo/sample' && DEMO && req.method === 'GET') {
+      return fs.readFile(path.join(DATA_DIR, 'demo-sample.json'), (err, data) => {
+        if (err) return send(res, 404, { error: { code: 'not_found', message: 'The demo has no sample business. Start it with npm run demo.' } });
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(data);
+      });
     }
     if (url.pathname === '/api/claude' && req.method === 'POST') return await handleClaude(req, res);
     if (url.pathname === '/api/ai-test' && req.method === 'POST') return await handleAiTest(req, res);

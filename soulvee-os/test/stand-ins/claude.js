@@ -5,10 +5,13 @@
 //   POST /__reset                           clear queue and log
 // A request with the key sk-ant-rejected-key gets the 401 Anthropic sends for a bad key. The SDK sends
 // the key as "Authorization: Bearer …"; older versions used an x-api-key header, so both are read.
+// Started with --demo (npm run demo does), unscripted requests get the sample answers in demo-replies.js
+// instead of "Mock reply to: …". Each logged request records the key it came with.
 // A scripted response: { blocks: [...], stop_reason, model?, delayMs? } or { status, error: {type, message} }.
 // Blocks: {type:'text', text} | {type:'tool_use', name, input | raw} | {type:'thinking'} | {type:'fallback', from, to}
 const http = require('node:http');
 const port = Number(process.argv[2] || 8799);
+const demo = process.argv.includes('--demo') ? require('./demo-replies') : null;
 const queue = [];
 const log = [];
 let n = 0;
@@ -58,10 +61,10 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/v1/messages' && req.method === 'POST') {
     n += 1;
     const body = JSON.parse(await read(req));
-    log.push({ headers: { 'x-api-key': req.headers['x-api-key'], 'anthropic-beta': req.headers['anthropic-beta'], 'anthropic-version': req.headers['anthropic-version'] }, body });
     const key = req.headers['x-api-key'] || String(req.headers.authorization || '').replace(/^Bearer /, '');
+    log.push({ headers: { 'x-api-key': req.headers['x-api-key'], 'anthropic-beta': req.headers['anthropic-beta'], 'anthropic-version': req.headers['anthropic-version'] }, key, body });
     if (key === 'sk-ant-rejected-key') { res.writeHead(401, { 'content-type': 'application/json' }); res.end(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })); return; }
-    const script = queue.shift() || defaultReply(body);
+    const script = queue.shift() || (demo ? demo(body) : defaultReply(body));
     if (script.status) { res.writeHead(script.status, { 'content-type': 'application/json' }); res.end(JSON.stringify({ type: 'error', error: script.error })); return; }
     if (body.stream) return streamReply(res, script, body);
     const content = script.blocks.map((b, i) => b.type === 'tool_use' ? { type: 'tool_use', id: 'toolu_' + i, name: b.name, input: b.input } : { type: 'text', text: b.text });

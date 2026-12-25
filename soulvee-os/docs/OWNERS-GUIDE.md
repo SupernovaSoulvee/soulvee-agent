@@ -6,7 +6,8 @@ Start here. This guide is written for you as the owner: how to run Soulvee OS, k
 
 - **10 tabs:** Command, Skills → Revenue, CRM, Inbox, Accounts, Content, Money, AI Agent, Learn and Setup.
 - **10 platforms connected directly:** Facebook Pages, Instagram, Threads, X, LinkedIn, Telegram, WhatsApp, Reddit, Gmail and Signal. TikTok, YouTube and Pinterest go through Buffer.
-- **363 automatic checks** confirm it works. One command runs them: `npm test`.
+- **413 automatic checks** confirm it works. One command runs them: `npm test`.
+- **A safe demo:** `npm run demo` opens the app with a sample business and pretend accounts, for trying things or showing someone (see "Show it to someone").
 - **₦0 to run on your own computer**, plus what you use of AI, images and paid platforms (see "What it costs").
 - **About ₦17,000 a month** in a typical month on your own computer. **About ₦27,000** hosted online.
 
@@ -47,6 +48,27 @@ The app works without any keys: AI stays off and you post by hand. Add keys one 
 
 Without the token, AI, images, publishing, accounts and the inbox only work on the computer running the server, so nobody else can spend your credit or post as you.
 
+## Show it to someone
+
+`npm run demo` starts a safe copy of Soulvee OS with a sample business: 9 clients, 8 deals, 3 invoices (one overdue), 16 pretend accounts and 7 messages in the Inbox. Use it to try a feature before using it for real, or to show the app to a client or partner.
+
+1. Open a terminal in the `soulvee-os` folder and run `npm run demo`. Your browser opens at http://localhost:8780, with an amber Demo strip across the top.
+2. Click everything for real: mark an invoice paid, reply in the Inbox, write posts with pictures and publish them, ask the AI Agent.
+3. **Start over**, in the Demo strip, puts the sample business back the way it began.
+4. To stop, click the terminal window and press Ctrl+C. Nothing is kept: the next demo starts fresh.
+
+Why it can't touch your real business:
+- It runs at its own address, localhost:8780 instead of 8787. Your browser keeps each address's records apart, so the demo never sees your real records.
+- It never reads `.env`, so it can't use your keys or post from your accounts. Posts, replies and AI answers go to the same pretend services the tests use, so nothing costs money.
+- Its server data lives in a temporary folder that's deleted when it stops, never in `data`.
+- If this browser already holds records of yours at the demo's address, the demo loads nothing, changes nothing and says so in the Demo strip.
+
+Good to know:
+- The AI answers are samples written ahead of time, and they say so. With your key, the real Claude answers in its own words.
+- Instagram posts need a picture, as in the real app: tick "Make an image for each post" before generating, or press Make image on a post.
+- The demo only opens on the computer running it, not on your phone.
+- If it says a port is in use, another demo or the tests are running. Wait for them, or use another address: `npm run demo -- --port 8781`.
+
 ## Keep your data safe
 
 - **Business records** live only in the browser on each device. Clearing the browser's data, or losing the phone, deletes them. Command shows a backup reminder whenever there's no backup from the last 7 days. To move to a new device, use Setup → Backup & restore → Restore from file.
@@ -74,7 +96,8 @@ Each problem below says what it means and what to do.
 - `npm test` runs the server checks in about 10 seconds: the device lock, the access token, signed webhooks (messages to your server that prove they're genuine), private files, connected accounts, publishing and the inbox.
 - `npm run test:browser` runs every check, including ones that click through the app like a person would, in about 3 minutes. The first time, run `npm install` and then `npx playwright install chromium`, which downloads a test browser of about 150 MB.
 - The tests start pretend versions of Claude, Buffer and every platform, called stand-ins. They never use your keys, touch your accounts or spend money.
-- The result is either "All 363 checks passed" or the names of the checks that failed. Every check is listed in plain English in `test/output/<suite>/checks.txt`.
+- One suite runs `npm run demo` itself and proves it can't reach your keys, your `data` folder or records already in your browser.
+- The result is either "All 413 checks passed" or the names of the checks that failed. Every check is listed in plain English in `test/output/<suite>/checks.txt`.
 - GitHub also runs the checks on every change and shows a green tick or a red cross.
 
 ## Change or extend it

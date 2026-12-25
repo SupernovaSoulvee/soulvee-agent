@@ -24,14 +24,17 @@ Every developer term used in Soulvee OS's guides, in six words each. When a new 
 - **Commit**: a labelled snapshot of saved changes.
 - **Connector (claude.ai)**: link letting Claude use another app.
 - **CSV**: spreadsheet saved as plain comma-separated text.
+- **Ctrl+C**: keys that stop a terminal program.
 
 ## D–L
 
+- **Demo mode (npm run demo)**: safe practice copy with pretend data.
 - **Dependency**: someone else's code your project uses.
 - **Deploy**: putting a new version live online.
 - **Dev dependency**: tool needed for testing, not running.
 - **Developer app**: registration that unlocks a platform's API.
 - **Docker**: packs an app to run anywhere.
+- **Docker ignore list (.dockerignore)**: files Docker leaves out of images.
 - **Docker volume**: folder Docker keeps when restarting apps.
 - **End of life**: when software stops getting security fixes.
 - **.env file**: private settings file holding your keys.
@@ -44,6 +47,7 @@ Every developer term used in Soulvee OS's guides, in six words each. When a new 
 - **Hosting**: renting a computer that's always on.
 - **https**: encrypted web connection; the padlock symbol.
 - **JSON**: plain-text format programs use for data.
+- **Launcher**: script that starts several programs together.
 - **Library**: ready-made code a project can reuse.
 - **localhost**: your own computer, as an address.
 - **Lock file (package-lock.json)**: exact list of installed dependency versions.
@@ -59,6 +63,7 @@ Every developer term used in Soulvee OS's guides, in six words each. When a new 
 - **npm**: Node's helper for installs and commands.
 - **npm run dev**: restarts the server whenever files change.
 - **OAuth (sign-in)**: sign-in granting an app limited access.
+- **Origin (address)**: address part each browser stores separately.
 - **Path**: a file's location, folder by folder.
 - **Permissions (files)**: rules for who opens a file.
 - **Persistent disk**: storage that survives restarts and redeploys.
@@ -81,6 +86,7 @@ Every developer term used in Soulvee OS's guides, in six words each. When a new 
 
 ## S–Z
 
+- **Sample business (sample data)**: made-up records for trying things safely.
 - **Scheduler**: timer that sends posts on time.
 - **Scopes**: the specific things a sign-in allows.
 - **Script**: a file of instructions computers follow.
@@ -96,6 +102,7 @@ Every developer term used in Soulvee OS's guides, in six words each. When a new 
 - **Subagent**: a helper agent given one job.
 - **System user (Meta)**: Meta account for apps, not people.
 - **Tailwind**: ready-made style names for page design.
+- **Temporary folder**: scratch folder deleted when you finish.
 - **Terminal**: window where you type text commands.
 - **Test (check)**: code that confirms other code works.
 - **Test suite**: a group of related automatic checks.

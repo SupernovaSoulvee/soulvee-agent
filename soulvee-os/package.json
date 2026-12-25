@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "demo": "node demo/run.js",
     "build:css": "npx tailwindcss@3.4.17 -c tailwind/tailwind.config.js -i tailwind/input.css -o public/vendor/app.css --minify",
     "test": "node test/run.js",
     "test:browser": "node test/run.js --browser"

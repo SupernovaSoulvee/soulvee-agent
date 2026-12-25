@@ -2,6 +2,33 @@
 
 One entry per session, newest first: what exists now, what it does, how to run it and what's next. Written so it still makes sense in a month.
 
+## 25 December 2026: npm run demo
+
+**What exists now**
+- `npm run demo`: one command that opens a safe, clickable copy of Soulvee OS with a sample business: 9 clients, 8 deals, 3 invoices (one overdue), ₦4,718,000 collected, 16 pretend accounts and 7 messages in the Inbox.
+- 50 new automatic checks, 413 in all, that run the demo and prove it can't touch anything real.
+
+**What it does**
+- Every button works on pretend data: marking invoices paid, replying in the Inbox, writing posts with pictures and publishing them, and asking the AI Agent, which answers from the demo's own numbers.
+- A pretend Claude gives sample answers, so the demo costs ₦0 and needs no keys.
+- Start over, in the amber Demo strip, puts the sample back the way it began. Ctrl+C stops the demo and deletes its temporary folder.
+- It can't touch your real business: it runs at its own address (localhost:8780), never reads `.env`, keeps its data out of `data`, and loads nothing if your browser already holds records at its address.
+- The server now refuses to start in demo mode next to `.env` or in `data`, and checks this before it reads `.env`.
+
+**How to run it**
+- In the `soulvee-os` folder, run `npm run demo`. The browser opens by itself; if not, open http://localhost:8780.
+- Stop it with Ctrl+C.
+- Details: "Show it to someone" in [OWNERS-GUIDE.md](OWNERS-GUIDE.md).
+
+**What's next**
+1. **Fix Command's default view before 1 January.** Command opens on the second half of the current year. From 1 January that's "H2 2027", which shows ₦0 until July, in your real copy and in the demo. Recommended: open on the current half (H1 from January to June). Until it's fixed, press All time.
+2. **Show the demo on a phone.** The demo only opens on the computer running it. Letting a phone on the same Wi-Fi open it is a small, separate change.
+3. **Hold late posts** (open since November): a post that falls due while the server is off goes out as soon as it restarts, even days late.
+4. **Keep business records on the server too** (open since November), so a lost phone without a backup loses nothing.
+5. **Confirm WhatsApp's per-reply charge** (about ₦14 a reply, from press reports) on Meta's rate card before relying on WhatsApp replies at volume.
+6. **Merge pull request #6** so the main branch has everything.
+7. **Before April 2027:** move the `Dockerfile` to Node.js 24.
+
 ## 12–13 November 2026: the ownership pass
 
 **What exists now**
