@@ -169,8 +169,13 @@ function stop(dir, code) {
     kids.forEach(k => { if (k.exitCode === null) k.kill(); });
     await Promise.race([Promise.all(kids.map(k => k.done)), sleep(5000)]);
     kids.forEach(k => { if (k.exitCode === null && k.signalCode === null) k.kill('SIGKILL'); });
-    if (dir) fs.rmSync(dir, { recursive: true, force: true });
-    if (code === 0) say('', 'Demo stopped. Its temporary folder is deleted.');
+    try {
+      // The retries are for Windows, which can hold on to a file for a moment after a program stops.
+      if (dir) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      if (code === 0) say('', 'Demo stopped. Its temporary folder is deleted.');
+    } catch {
+      say('', `Demo stopped, but its temporary folder couldn't be deleted. It's safe to delete it yourself: ${dir}`);
+    }
     process.exit(code);
   })();
   return stopping;
