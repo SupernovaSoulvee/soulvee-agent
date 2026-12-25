@@ -6,7 +6,7 @@ Start here. This guide is written for you as the owner: how to run Soulvee OS, k
 
 - **10 tabs:** Command, Skills → Revenue, CRM, Inbox, Accounts, Content, Money, AI Agent, Learn and Setup.
 - **10 platforms connected directly:** Facebook Pages, Instagram, Threads, X, LinkedIn, Telegram, WhatsApp, Reddit, Gmail and Signal. TikTok, YouTube and Pinterest go through Buffer.
-- **413 automatic checks** confirm it works. One command runs them: `npm test`.
+- **431 automatic checks** confirm it works. One command runs them: `npm test`.
 - **A safe demo:** `npm run demo` opens the app with a sample business and pretend accounts, for trying things or showing someone (see "Show it to someone").
 - **₦0 to run on your own computer**, plus what you use of AI, images and paid platforms (see "What it costs").
 - **About ₦17,000 a month** in a typical month on your own computer. **About ₦27,000** hosted online.
@@ -37,6 +37,7 @@ The app works without any keys: AI stays off and you post by hand. Add keys one 
 - **Daily:** open Command. It shows overdue invoices, follow-ups due, tasks due today and offers without a price.
 - **Weekly:** export a backup when Command asks, and save the file somewhere other than this device, such as Google Drive or an email to yourself.
 - **Weekly:** review the autopilot's drafts in Content. Nothing is published until you approve it.
+- **Twice a year, on 1 January and 1 July:** Command and Money move on to the new half-year by themselves, and the half that just ended stays one tap away. Set the new half's revenue target in Setup; until you do, Command shows "Set target".
 - **Monthly:** check what you spent: Usage in the Claude Console (where you got your API key), Usage in your OpenAI account, and Billing in Buffer.
 
 ## Use it on your phone
@@ -97,7 +98,7 @@ Each problem below says what it means and what to do.
 - `npm run test:browser` runs every check, including ones that click through the app like a person would, in about 3 minutes. The first time, run `npm install` and then `npx playwright install chromium`, which downloads a test browser of about 150 MB.
 - The tests start pretend versions of Claude, Buffer and every platform, called stand-ins. They never use your keys, touch your accounts or spend money.
 - One suite runs `npm run demo` itself and proves it can't reach your keys, your `data` folder or records already in your browser.
-- The result is either "All 413 checks passed" or the names of the checks that failed. Every check is listed in plain English in `test/output/<suite>/checks.txt`.
+- The result is either "All 431 checks passed" or the names of the checks that failed. Every check is listed in plain English in `test/output/<suite>/checks.txt`.
 - GitHub also runs the checks on every change and shows a green tick or a red cross.
 
 ## Change or extend it
@@ -107,7 +108,7 @@ The easiest way is to open Claude Code (Claude working directly in your project 
 Where common changes live:
 
 - **A brand's voice, or a platform's rules for posts:** `public/shared.js`.
-- **VAT, withholding tax, invoice numbering, exchange rates or the H2 target:** Setup, no code needed.
+- **VAT, withholding tax, invoice numbering, exchange rates or the half-year revenue target:** Setup, no code needed.
 - **A new tab or screen:** `public/index.html` (the "App shell" section lists the tabs).
 - **A new tool for the AI Agent:** `public/index.html`, the "AI sub-agent" section.
 - **A new platform:** a new file in `lib/providers/` (`telegram.js` is the simplest to copy), listed in `lib/providers/index.js`, with a stand-in and checks in `test/`.
@@ -136,6 +137,7 @@ A typical month: 5 AI Agent questions a day (about ₦9,000), the weekly autopil
 ## Maintenance calendar
 
 - **Every week:** export a backup (Command reminds you) and approve the autopilot's drafts.
+- **1 January and 1 July:** set the new half-year's revenue target in Setup. Command asks for it.
 - **Every 7 days:** Gmail's sign-in ends while your Google app is in "Testing". Publishing the Google app stops this (see [PLATFORMS.md](PLATFORMS.md)).
 - **Every 60 days:** reconnect LinkedIn; Accounts warns you a week before. Threads renews itself.
 - **About August 2027:** LinkedIn retires its API (the door apps use to reach LinkedIn) version `202608` after about a year. When LinkedIn posts start failing with "version not active", change `LINKEDIN_VERSION` in `.env` to a newer version.

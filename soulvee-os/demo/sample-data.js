@@ -107,7 +107,8 @@ module.exports = function sampleData(now = new Date()) {
     docs: {
       'settings/main': {
         company: { name: 'Soulveetainment Media Consults', bn: 'BN 0000000', address: 'Lagos, Nigeria', phone: '+234 800 000 0000', email: 'hello@soulvee.example', payment: 'Moniepoint' },
-        h2Target: 25000000, vatRate: 7.5, whtDefault: 5, fx: { USD: 1345, GBP: 0, EUR: 0 },
+        // The ₦25M revenue target is for the half-year the demo runs in (H1 is January to June).
+        halfTargets: { [`${now.getFullYear()}-H${now.getMonth() < 6 ? 1 : 2}`]: 25000000 }, vatRate: 7.5, whtDefault: 5, fx: { USD: 1345, GBP: 0, EUR: 0 },
         alloc: [{ name: 'Tax reserve', pct: 15 }, { name: 'Operations', pct: 25 }, { name: 'Growth & reinvest', pct: 25 }, { name: 'Savings', pct: 20 }, { name: 'Owner pay', pct: 15 }],
         invoiceSeq: 8, social: { brandChannels: {} },
       },

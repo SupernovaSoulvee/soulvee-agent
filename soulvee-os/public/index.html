@@ -78,7 +78,7 @@ const COLS = ['offers', 'deals', 'invoices', 'ledger', 'learning', 'content', 'c
 const DEFAULT_SETTINGS = {
   theme: 'dark',
   company: { name: 'Soulveetainment Media Consults', bn: 'BN 2782266', address: 'Lagos Island East, Lagos, Nigeria', phone: '+2348069769446', email: 'djsoulvee@gmail.com', payment: 'Moniepoint' },
-  h2Target: 0,
+  halfTargets: {},
   vatRate: 7.5,
   whtDefault: 5,
   fx: { USD: 0, GBP: 0, EUR: 0 },
@@ -92,7 +92,7 @@ const DEFAULT_SETTINGS = {
   invoiceSeq: 2,
   social: { brandChannels: {} },
 };
-const mergeSettings = s => ({ ...DEFAULT_SETTINGS, ...s, company: { ...DEFAULT_SETTINGS.company, ...(s && s.company) }, fx: { ...DEFAULT_SETTINGS.fx, ...(s && s.fx) }, alloc: (s && Array.isArray(s.alloc) && s.alloc.length) ? s.alloc : DEFAULT_SETTINGS.alloc, social: { ...(s && s.social), brandChannels: { ...((s && s.social && s.social.brandChannels) || {}) } } });
+const mergeSettings = s => ({ ...DEFAULT_SETTINGS, ...s, company: { ...DEFAULT_SETTINGS.company, ...(s && s.company) }, fx: { ...DEFAULT_SETTINGS.fx, ...(s && s.fx) }, alloc: (s && Array.isArray(s.alloc) && s.alloc.length) ? s.alloc : DEFAULT_SETTINGS.alloc, social: { ...(s && s.social), brandChannels: { ...((s && s.social && s.social.brandChannels) || {}) } }, halfTargets: (s && s.halfTargets && typeof s.halfTargets === 'object' && !Array.isArray(s.halfTargets)) ? { ...s.halfTargets } : {} });
 
 /* ---------------- helpers ---------------- */
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
@@ -110,12 +110,31 @@ const ngnShort = n => {
 const fmtDate = iso => { if (!iso) return '—'; const d = new Date(String(iso).length <= 10 ? iso + 'T12:00:00' : iso); return isNaN(d) ? String(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const fmtDateTime = iso => { if (!iso) return '—'; const d = new Date(iso); if (isNaN(d)) return String(iso); return String(iso).length <= 10 ? fmtDate(iso) : d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 const year = new Date().getFullYear();
-const PERIODS = {
-  h2: { label: 'H2 ' + year, from: year + '-07-01', to: year + '-12-31' },
-  year: { label: String(year), from: year + '-01-01', to: year + '-12-31' },
-  all: { label: 'All time', from: '0000-01-01', to: '9999-12-31' },
+// Money is counted by half-year: H1 is January to June, H2 is July to December. Periods are worked out
+// from today's date each time they're used, so Command and Money move on to the new half by themselves
+// on 1 January and 1 July.
+const halfOf = (day = localDate()) => {
+  const y = Number(day.slice(0, 4)), h = Number(day.slice(5, 7)) <= 6 ? 1 : 2;
+  return { id: `${y}-H${h}`, label: `H${h} ${y}`, from: `${y}-${h === 1 ? '01-01' : '07-01'}`, to: `${y}-${h === 1 ? '06-30' : '12-31'}` };
 };
-const inPeriod = (d, p) => !!d && d >= PERIODS[p].from && d <= PERIODS[p].to;
+const PERIOD_KEYS = ['half', 'last_half', 'year', 'all'];
+function periodOf(key, day = localDate()) {
+  const y = Number(day.slice(0, 4));
+  if (key === 'last_half') return halfOf(Number(day.slice(5, 7)) <= 6 ? `${y - 1}-07-01` : `${y}-01-01`);
+  if (key === 'year') return { label: String(y), from: `${y}-01-01`, to: `${y}-12-31` };
+  if (key === 'all') return { label: 'All time', from: '0000-01-01', to: '9999-12-31' };
+  return halfOf(day); // 'half', and any name from before half-years, such as 'h2' in an old AI chat
+}
+const periodChips = day => PERIOD_KEYS.map(v => ({ v, l: periodOf(v, day).label }));
+const inRange = (d, r) => !!d && d >= r.from && d <= r.to;
+const inPeriod = (d, p, day) => inRange(d, periodOf(p, day));
+// Each half-year has its own revenue target, set in Setup and saved under the half's name, such as
+// 2027-H1. Before that there was one H2 target, set during 2026, so it counts for H2 2026 only.
+const targetFor = (settings, half) => {
+  const saved = settings.halfTargets || {};
+  if (Object.prototype.hasOwnProperty.call(saved, half.id)) return num(saved[half.id]);
+  return half.id === '2026-H2' ? num(settings.h2Target) : 0;
+};
 
 const vatRateNow = settings => settings.vatRate === '' || settings.vatRate == null ? 7.5 : num(settings.vatRate);
 // Each invoice keeps the VAT rate it was saved with, so changing the rate in Setup leaves issued
@@ -134,9 +153,10 @@ const invStatus = inv => (inv.status === 'sent' && inv.dueDate && inv.dueDate < 
 const clientCode = c => (String(c || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8) || 'CLIENT');
 const invNumber = (client, seq) => `INV-SMC-${clientCode(client)}-${String(seq).padStart(3, '0')}`;
 
-function computeSnapshot(data, settings, period = 'h2') {
-  const inc = data.ledger.filter(l => l.type === 'income' && inPeriod(l.date, period));
-  const exp = data.ledger.filter(l => l.type === 'expense' && inPeriod(l.date, period));
+function computeSnapshot(data, settings, period = 'half', day = localDate()) {
+  const r = periodOf(period, day);
+  const inc = data.ledger.filter(l => l.type === 'income' && inRange(l.date, r));
+  const exp = data.ledger.filter(l => l.type === 'expense' && inRange(l.date, r));
   const income = inc.reduce((a, l) => a + num(l.ngn), 0);
   const expenses = exp.reduce((a, l) => a + num(l.ngn), 0);
   const byBrand = BRANDS.map(b => ({ id: b.id, name: b.short, income: inc.filter(l => l.brand === b.id).reduce((a, l) => a + num(l.ngn), 0), expenses: exp.filter(l => l.brand === b.id).reduce((a, l) => a + num(l.ngn), 0) }));
@@ -146,8 +166,10 @@ function computeSnapshot(data, settings, period = 'h2') {
   const openDeals = data.deals.filter(d => !['won', 'lost'].includes(d.stage));
   const pipeline = openDeals.reduce((a, d) => a + num(d.value), 0);
   const weighted = openDeals.reduce((a, d) => a + num(d.value) * (d.prob != null ? num(d.prob) : stageOf(d.stage).p) / 100, 0);
-  const h2Income = data.ledger.filter(l => l.type === 'income' && inPeriod(l.date, 'h2')).reduce((a, l) => a + num(l.ngn), 0);
-  return { period: PERIODS[period].label, income, expenses, net: income - expenses, byBrand, outstanding, openInvoices: openInv.length, overdueCount: overdue.length, overdue, pipeline, weighted, openDeals: openDeals.length, h2Income, h2Target: num(settings.h2Target) };
+  // Target progress is for the half-year we're in, whichever period is on screen.
+  const half = halfOf(day);
+  const halfYearCollected = data.ledger.filter(l => l.type === 'income' && inRange(l.date, half)).reduce((a, l) => a + num(l.ngn), 0);
+  return { period: r.label, income, expenses, net: income - expenses, byBrand, outstanding, openInvoices: openInv.length, overdueCount: overdue.length, overdue, pipeline, weighted, openDeals: openDeals.length, halfYear: half.label, halfYearTarget: targetFor(settings, half), halfYearCollected };
 }
 
 async function getCap(name) {
@@ -353,11 +375,12 @@ function Chips({ value, onChange, options }) {
 /* ---------------- Command ---------------- */
 function CommandView({ store, caps, go, openDeal, openInvoice }) {
   const { data, settings } = store;
-  const [period, setPeriod] = useState('h2');
-  const s = useMemo(() => computeSnapshot(data, settings, period), [data, settings, period]);
+  const [period, setPeriod] = useState('half');
+  const today = localDate();
+  const s = useMemo(() => computeSnapshot(data, settings, period, today), [data, settings, period, today]);
   const maxBrand = Math.max(1, ...s.byBrand.map(b => b.income));
   const usd = num(settings.fx.USD);
-  const pct = s.h2Target > 0 ? Math.min(100, s.h2Income / s.h2Target * 100) : 0;
+  const pct = s.halfYearTarget > 0 ? Math.min(100, s.halfYearCollected / s.halfYearTarget * 100) : 0;
   const followUps = data.deals.filter(d => !['won', 'lost'].includes(d.stage) && (!d.nextStep || (d.nextDue && d.nextDue <= localDate()))).slice(0, 5);
   const unpriced = data.offers.filter(o => o.status !== 'retired' && !(o.tiers || []).some(t => num(t.price) > 0)).slice(0, 4);
   const dueTasks = data.tasks.filter(t => !t.done && t.due && t.due <= localDate()).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 5);
@@ -380,7 +403,7 @@ function CommandView({ store, caps, go, openDeal, openInvoice }) {
       </div>
       <${Btn} small onClick=${backupNow}>Export backup</${Btn}>
     </div>`}
-    <${Section} title="Command" sub="Skills → offers → pipeline → cash, across every Soulveetainment brand." action=${html`<${Chips} value=${period} onChange=${setPeriod} options=${Object.entries(PERIODS).map(([v, p]) => ({ v, l: p.label }))} />`}>
+    <${Section} title="Command" sub="Skills → offers → pipeline → cash, across every Soulveetainment brand." action=${html`<${Chips} value=${period} onChange=${setPeriod} options=${periodChips(today)} />`}>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <${Stat} label="Collected" value=${ngnShort(s.income)} sub=${usd ? '≈ $' + Math.round(s.income / usd).toLocaleString() : s.period} grad="from-emerald-500 to-teal-600" />
         <${Stat} label="Outstanding" value=${ngnShort(s.outstanding)} sub=${s.openInvoices + ' open · ' + s.overdueCount + ' overdue'} grad="from-amber-500 to-orange-600" />
@@ -391,11 +414,11 @@ function CommandView({ store, caps, go, openDeal, openInvoice }) {
 
     <${Card}>
       <div className="flex items-center justify-between gap-2 mb-2">
-        <p className="font-semibold text-sm">H2 ${year} revenue target</p>
-        ${s.h2Target > 0 ? html`<span className="text-sm font-bold">${pct.toFixed(0)}%</span>` : html`<${Btn} small kind="ghost" onClick=${() => go('setup')}>Set target</${Btn}>`}
+        <p className="font-semibold text-sm">${s.halfYear} revenue target</p>
+        ${s.halfYearTarget > 0 ? html`<span className="text-sm font-bold">${pct.toFixed(0)}%</span>` : html`<${Btn} small kind="ghost" onClick=${() => go('setup')}>Set target</${Btn}>`}
       </div>
       <div className="h-3 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500" style=${{ width: pct + '%' }}></div></div>
-      <p className=${'text-xs mt-2 ' + muted}>${s.h2Target > 0 ? `${ngn(s.h2Income)} of ${ngn(s.h2Target)} collected · ${ngn(Math.max(0, s.h2Target - s.h2Income))} to go` : 'Your combined H2 target is still unconfirmed — set it in Setup so progress tracks here.'}</p>
+      <p className=${'text-xs mt-2 ' + muted}>${s.halfYearTarget > 0 ? `${ngn(s.halfYearCollected)} of ${ngn(s.halfYearTarget)} collected · ${ngn(Math.max(0, s.halfYearTarget - s.halfYearCollected))} to go` : `Your combined ${s.halfYear} target isn't set yet. Set it in Setup so progress tracks here.`}</p>
     <//>
 
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -2501,12 +2524,13 @@ function MoneyView({ store, toast, openInvoice }) {
   const [paying, setPaying] = useState(null);
   const [text, setText] = useState(null);
   const [ledgerOpen, setLedgerOpen] = useState(false);
-  const [period, setPeriod] = useState('h2');
+  const [period, setPeriod] = useState('half');
   const [ledgerBrand, setLedgerBrand] = useState('all');
-  const s = useMemo(() => computeSnapshot(data, settings, period), [data, settings, period]);
+  const today = localDate();
+  const s = useMemo(() => computeSnapshot(data, settings, period, today), [data, settings, period, today]);
   const invoices = [...data.invoices].sort((a, b) => String(b.issueDate).localeCompare(String(a.issueDate)));
   const ledger = data.ledger.filter(l => ledgerBrand === 'all' || l.brand === ledgerBrand).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const paidInPeriod = data.invoices.filter(i => i.status === 'paid' && inPeriod(i.paidDate, period));
+  const paidInPeriod = data.invoices.filter(i => i.status === 'paid' && inPeriod(i.paidDate, period, today));
   const vatCollected = paidInPeriod.reduce((a, i) => a + invTotals(i, settings).vat, 0);
   const whtCredits = paidInPeriod.reduce((a, i) => a + invTotals(i, settings).wht, 0);
   const allocTotal = settings.alloc.reduce((a, b) => a + num(b.pct), 0);
@@ -2570,7 +2594,7 @@ function MoneyView({ store, toast, openInvoice }) {
     </div>`}
 
     ${sub === 'alloc' && html`<div className="space-y-4">
-      <${Chips} value=${period} onChange=${setPeriod} options=${Object.entries(PERIODS).map(([v, p]) => ({ v, l: p.label }))} />
+      <${Chips} value=${period} onChange=${setPeriod} options=${periodChips(today)} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <${Stat} label="Collected" value=${ngnShort(s.income)} grad="from-emerald-500 to-teal-600" />
         <${Stat} label="Costs" value=${ngnShort(s.expenses)} grad="from-rose-500 to-pink-600" />
@@ -2696,8 +2720,8 @@ function AssistantView({ store, caps, toast }) {
   useEffect(() => { if (endRef.current) endRef.current.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [msgs]);
 
   const tools = [
-    { name: 'get_revenue_snapshot', description: 'Collected revenue, costs, outstanding invoices, weighted pipeline and H2 target progress, all in NGN.', inputSchema: { type: 'object', properties: { period: { type: 'string', enum: ['h2', 'year', 'all'] } } },
-      execute: ({ period } = {}) => { const s = computeSnapshot(ref.current.data, ref.current.settings, period || 'h2'); return { ...s, overdue: s.overdue.map(i => ({ number: i.number, client: i.client, due: i.dueDate, balance: Math.round(invBalance(i, ref.current.settings)) })) }; } },
+    { name: 'get_revenue_snapshot', description: 'Collected revenue, costs, outstanding invoices, weighted pipeline and progress towards the revenue target for the half-year we are in (H1 is January to June, H2 is July to December), all in NGN.', inputSchema: { type: 'object', properties: { period: { type: 'string', enum: PERIOD_KEYS, description: 'half: the half-year we are in (the default). last_half: the half-year before it. year: this calendar year. all: everything.' } } },
+      execute: ({ period } = {}) => { const s = computeSnapshot(ref.current.data, ref.current.settings, period || 'half'); return { ...s, overdue: s.overdue.map(i => ({ number: i.number, client: i.client, due: i.dueDate, balance: Math.round(invBalance(i, ref.current.settings)) })) }; } },
     { name: 'list_deals', description: 'Pipeline deals with client, brand, stage, value (NGN), next step and due date.', inputSchema: { type: 'object', properties: { stage: { type: 'string', description: 'lead, qualified, proposal, negotiation, won, lost, or open' } } },
       execute: ({ stage } = {}) => ref.current.data.deals.filter(d => !stage || (stage === 'open' ? !['won', 'lost'].includes(d.stage) : d.stage === stage)).slice(0, 40).map(d => ({ client: d.client, brand: brandOf(d.brand).name, stage: d.stage, value: d.value, nextStep: d.nextStep, nextDue: d.nextDue, source: d.source })) },
     { name: 'list_invoices', description: 'Invoices with number, client, status (draft, sent, overdue, paid), NGN totals, the amount received so far and the balance still owed.', inputSchema: { type: 'object', properties: {} },
@@ -2759,7 +2783,7 @@ Plain text with short lines; simple dashes for lists; no markdown headers or tab
 
   if (caps.sample === null) return html`<${Section} title="AI sub-agent"><${Card}><${Empty} title="AI isn't available">${aiOffText()}<//><//><//>`;
 
-  const prompts = ['Where is my revenue this H2 — what should I chase first?', 'Which deals need a follow-up this week?', 'Who are my best clients, and who has gone quiet?', 'Draft a reply to a fan asking how to book DJ Soulvee for a December wedding', 'Turn my Google Workspace automation skill into an offer and save it', 'Draft three Instagram posts for DJ Soulvee about this weekend', 'What is working best on my socials right now?'];
+  const prompts = [`Where is my revenue in ${halfOf().label} — what should I chase first?`, 'Which deals need a follow-up this week?', 'Who are my best clients, and who has gone quiet?', 'Draft a reply to a fan asking how to book DJ Soulvee for a December wedding', 'Turn my Google Workspace automation skill into an offer and save it', 'Draft three Instagram posts for DJ Soulvee about this weekend', 'What is working best on my socials right now?'];
   return html`<div className="space-y-4">
     <${Section} title="AI sub-agent" sub="Reads your live numbers, drafts replies in your voice, and logs deals, offers and draft invoices when you ask." action=${html`<div className="w-44"><${Select} value=${voice} onChange=${setVoice} options=${[{ v: 'dj', l: 'Voice: DJ Soulvee' }, { v: 'smc', l: 'Voice: SMC' }, { v: 'emporium', l: 'Voice: Emporium' }]} /></div>`} />
     <${Card} className="!p-0 overflow-hidden">
@@ -2852,7 +2876,10 @@ function SetupView({ store, caps, toast }) {
   useEffect(() => { setF(JSON.parse(JSON.stringify(settings))); }, [savedKey]);
   const setC = (k, v) => setF(p => ({ ...p, company: { ...p.company, [k]: v } }));
   const allocTotal = f.alloc.reduce((a, b) => a + num(b.pct), 0);
-  const save = async () => { await saveSettings({ ...f, theme: settings.theme, social: store.latestSettings().social, h2Target: num(f.h2Target), vatRate: num(f.vatRate), whtDefault: num(f.whtDefault), invoiceSeq: Math.max(1, num(f.invoiceSeq)), fx: { USD: num(f.fx.USD), GBP: num(f.fx.GBP), EUR: num(f.fx.EUR) }, alloc: f.alloc.map(a => ({ name: a.name, pct: num(a.pct) })) }); toast('Setup saved'); };
+  // The target field is for the half-year we're in. Targets saved for other halves are kept.
+  const half = halfOf();
+  const halfTarget = (f.halfTargets && Object.prototype.hasOwnProperty.call(f.halfTargets, half.id) ? f.halfTargets[half.id] : targetFor(f, half)) || '';
+  const save = async () => { await saveSettings({ ...f, theme: settings.theme, social: store.latestSettings().social, halfTargets: Object.fromEntries(Object.entries(f.halfTargets || {}).map(([k, v]) => [k, num(v)])), vatRate: num(f.vatRate), whtDefault: num(f.whtDefault), invoiceSeq: Math.max(1, num(f.invoiceSeq)), fx: { USD: num(f.fx.USD), GBP: num(f.fx.GBP), EUR: num(f.fx.EUR) }, alloc: f.alloc.map(a => ({ name: a.name, pct: num(a.pct) })) }); toast('Setup saved'); };
   const setTheme = t => saveSettings({ ...settings, theme: t });
 
   return html`<div className="space-y-5">
@@ -2875,7 +2902,7 @@ function SetupView({ store, caps, toast }) {
     <${Card}>
       <p className="font-semibold text-sm mb-3">Targets, tax & conversion</p>
       <div className="grid sm:grid-cols-3 gap-3">
-        <${Field} label=${`H2 ${year} target (₦)`} className="sm:col-span-3"><${Input} inputMode="numeric" value=${f.h2Target || ''} onChange=${e => setF({ ...f, h2Target: e.target.value })} placeholder="Combined target across all brands" /><//>
+        <${Field} label=${`${half.label} target (₦)`} className="sm:col-span-3"><${Input} inputMode="numeric" value=${halfTarget} onChange=${e => setF({ ...f, halfTargets: { ...(f.halfTargets || {}), [half.id]: e.target.value } })} placeholder="Combined target across all brands" /><//>
         <${Field} label="VAT rate %"><${Input} inputMode="decimal" value=${f.vatRate} onChange=${e => setF({ ...f, vatRate: e.target.value })} /><//>
         <${Field} label="Typical WHT %"><${Input} inputMode="decimal" value=${f.whtDefault} onChange=${e => setF({ ...f, whtDefault: e.target.value })} /><//>
         <${Field} label="Next invoice no."><${Input} inputMode="numeric" value=${f.invoiceSeq} onChange=${e => setF({ ...f, invoiceSeq: e.target.value })} /><//>

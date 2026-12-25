@@ -51,7 +51,8 @@ async function toastText(page) { const t = page.locator('div.fixed.bottom-5'); a
   await tab(page, 'Setup');
   await F(page, 'VAT rate %').fill('0');
   await F(page, '₦ per 1 USD').fill('1500');
-  await F(page, `H2 ${new Date().getFullYear()} target (₦)`).fill('10000000');
+  const thisHalf = (d => `H${d.getMonth() < 6 ? 1 : 2} ${d.getFullYear()}`)(new Date());
+  await F(page, `${thisHalf} target (₦)`).fill('10000000');
   await page.getByRole('button', { name: 'Save setup' }).click();
   check('Setup saves', (await toastText(page)).includes('Setup saved'));
   await F(page, 'Business name').fill('Soulvee Test Biz');
@@ -364,6 +365,76 @@ async function toastText(page) { const t = page.locator('div.fixed.bottom-5'); a
   await op.locator('nav button', { hasText: 'AI Agent' }).click();
   check('Offline AI message is clear', (await op.locator('main').innerText()).includes("can't be reached"));
   await octx.close();
+
+  /* ============ 5. Half-years: Command and Money move on by themselves ============ */
+  // The browser's clock is set to chosen moments in Lagos time. The records are the same each time: a
+  // payment in three different half-years, and an H2 target saved before targets were kept per half.
+  const SEED = JSON.stringify({
+    collections: { ledger: Object.fromEntries([['p1', 'dj', 400000, '2026-03-15'], ['p2', 'dj', 1000000, '2026-12-10'], ['p3', 'smc', 150000, '2027-01-01']]
+      .map(([id, brand, ngn, date]) => [id, { id, type: 'income', brand, amount: ngn, ngn, currency: 'NGN', fx: 1, method: 'Bank transfer', date, note: 'Payment', createdAt: date + 'T10:00:00.000Z' }])) },
+    docs: { 'settings/main': { h2Target: 25000000 } },
+  });
+  const halfErrs = [];
+  const shown = p => p.waitForFunction(() => /revenue target/.test((document.querySelector('main') || {}).innerText || ''), null, { timeout: 8000 });
+  async function openAt(when) {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'Africa/Lagos' });
+    await c.clock.setFixedTime(new Date(when));
+    const p = await c.newPage();
+    watchErrors(p, halfErrs);
+    await p.goto(BASE + '/api/health');
+    await p.evaluate(v => localStorage.setItem('soulvee-os:v1', v), SEED);
+    await p.goto(BASE + '/', { waitUntil: 'load' });
+    await shown(p);
+    return { c, p };
+  }
+  const mainText = p => p.locator('main').innerText();
+  // A number card's figure, found by its label. The period choices, in the order Command shows them.
+  const stat = (p, label) => p.evaluate(l => { const el = [...document.querySelectorAll('main p')].find(x => x.textContent.trim() === l); return el && el.nextElementSibling ? el.nextElementSibling.textContent.trim() : null; }, label);
+  const choices = p => p.locator('main button', { hasText: /^All time$/ }).first().evaluate(b => [...b.parentElement.children].map(x => x.textContent.trim()).join(' | '));
+
+  // 31 December 2026, 8pm in Lagos: still H2 2026, and the target saved before this change still counts.
+  let at = await openAt('2026-12-31T20:00:00+01:00');
+  let text = await mainText(at.p);
+  check('On 31 December Command still opens on H2 2026', text.includes('Collected by brand · H2 2026') && await stat(at.p, 'Collected') === '₦1M', await stat(at.p, 'Collected'));
+  check('…with H1 2026, 2026 and All time to choose from', await choices(at.p) === 'H2 2026 | H1 2026 | 2026 | All time', await choices(at.p));
+  check('The H2 target saved before half-year targets still counts for H2 2026', text.includes('H2 2026 revenue target') && text.includes('₦1,000,000 of ₦25,000,000 collected'));
+  await tab(at.p, 'Setup');
+  check('…and Setup shows it as the H2 2026 target', await F(at.p, 'H2 2026 target (₦)').inputValue() === '25000000');
+  await at.c.close();
+
+  // 00:30 on 1 January 2027 in Lagos, while it's still 31 December in London: the new half has begun.
+  at = await openAt('2027-01-01T00:30:00+01:00');
+  text = await mainText(at.p);
+  check('At 00:30 on 1 January in Lagos, Command opens on H1 2027', text.includes('Collected by brand · H1 2027') && await stat(at.p, 'Collected') === '₦150K', await stat(at.p, 'Collected'));
+  check('…with H2 2026 still one tap away', await choices(at.p) === 'H1 2027 | H2 2026 | 2027 | All time', await choices(at.p));
+  check("H2 2026's target isn't carried into H1 2027", text.includes('H1 2027 revenue target') && text.includes("Your combined H1 2027 target isn't set yet") && !text.includes('₦25,000,000') && await at.p.getByRole('button', { name: 'Set target' }).count() === 1);
+  await at.p.locator('main button', { hasText: /^H2 2026$/ }).click();
+  check("Tapping H2 2026 shows the last half's money", (await mainText(at.p)).includes('Collected by brand · H2 2026') && await stat(at.p, 'Collected') === '₦1M');
+  await tab(at.p, 'Money');
+  await at.p.locator('main button', { hasText: /^Allocate & tax$/ }).click();
+  check('Money opens on H1 2027 too', (await mainText(at.p)).includes('Brand P&L · H1 2027'));
+  await tab(at.p, 'Setup');
+  const h1Box = F(at.p, 'H1 2027 target (₦)');
+  check('Setup asks for the H1 2027 target, starting empty', await h1Box.count() === 1 && await h1Box.inputValue() === '');
+  await h1Box.fill('30000000');
+  await at.p.getByRole('button', { name: 'Save setup' }).click();
+  check('…and saves it', (await toastText(at.p)).includes('Setup saved'));
+  await tab(at.p, 'Command');
+  check('The H1 2027 target tracks on Command', (await mainText(at.p)).includes('₦150,000 of ₦30,000,000 collected · ₦29,850,000 to go'));
+  // Back to 31 December in the same browser: the H2 2026 target is as it was.
+  await at.c.clock.setFixedTime(new Date('2026-12-31T20:00:00+01:00'));
+  await at.p.reload({ waitUntil: 'load' });
+  await shown(at.p);
+  check('Setting the H1 2027 target leaves the H2 2026 one as it was', (await mainText(at.p)).includes('₦1,000,000 of ₦25,000,000 collected'));
+  await at.c.close();
+
+  // 1 July 2027, 9am in Lagos: H2 2027 begins, and the H2 2026 target doesn't come back as its target.
+  at = await openAt('2027-07-01T09:00:00+01:00');
+  text = await mainText(at.p);
+  check('On 1 July Command opens on H2 2027, with H1 2027 as the last half', text.includes('Collected by brand · H2 2027') && await choices(at.p) === 'H2 2027 | H1 2027 | 2027 | All time', await choices(at.p));
+  check("H2 2026's target doesn't come back as H2 2027's", text.includes('H2 2027 revenue target') && !text.includes('₦25,000,000') && await at.p.getByRole('button', { name: 'Set target' }).count() === 1);
+  await at.c.close();
+  check('No console or page errors on the pretend dates', halfErrs.length === 0, halfErrs.join(' || '));
 
   await browser.close();
   const failed = results.filter(r => !r.ok);

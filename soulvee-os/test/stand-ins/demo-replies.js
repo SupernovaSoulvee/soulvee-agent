@@ -76,16 +76,14 @@ function offer(prompt) {
   };
 }
 
-// The AI Agent first asks the app for the numbers, then answers from them.
+// The AI Agent first asks the app for the numbers for the half-year we're in, then answers from them.
 function agent(body) {
   const last = body.messages[body.messages.length - 1];
   const result = Array.isArray(last.content) && last.content.find(b => b.type === 'tool_result');
-  // January to June, H2 hasn't started yet, so look at all time instead.
-  const period = new Date().getMonth() >= 6 ? 'h2' : 'all';
-  if (!result) return { blocks: [{ type: 'tool_use', name: 'get_revenue_snapshot', input: { period } }], stop_reason: 'tool_use' };
+  if (!result) return { blocks: [{ type: 'tool_use', name: 'get_revenue_snapshot', input: { period: 'half' } }], stop_reason: 'tool_use' };
   const s = (() => { try { return JSON.parse(text(result.content)); } catch { return null; } })();
   if (!s) return say('I couldn’t read the numbers just now. Try asking again.');
-  const target = period === 'h2' && s.h2Target > 0 ? ` (${Math.round((s.h2Income / s.h2Target) * 100)}% of your ${ngn(s.h2Target)} H2 target)` : '';
+  const target = s.halfYearTarget > 0 ? ` (${Math.round((s.halfYearCollected / s.halfYearTarget) * 100)}% of your ${ngn(s.halfYearTarget)} ${s.halfYear} target)` : '';
   const late = (s.overdue || [])[0];
   return say([
     `Here is ${s.period === 'All time' ? 'the business so far' : s.period + ' so far'}:`,

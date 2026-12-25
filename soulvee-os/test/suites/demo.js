@@ -134,6 +134,9 @@ function wrongStart(env) {
   await page.goto(DEMO + '/', { waitUntil: 'load' });
   check('The Demo banner shows', await until(async () => (await banner(page).count()) > 0 && (await banner(page).innerText()).includes('Nothing is posted, sent or charged for real')));
   check('The sample business loads by itself', await until(async () => (await page.locator('main').innerText()).includes('Last backup 9 days ago')));
+  const half = (d => `H${d.getMonth() < 6 ? 1 : 2} ${d.getFullYear()}`)(new Date());
+  const opening = await page.locator('main').innerText();
+  check('Command opens on the half-year the demo runs in, with its ₦25M target', opening.includes(`Collected by brand · ${half}`) && opening.includes(`${half} revenue target`) && opening.includes('of ₦25,000,000 collected'));
   await page.locator('main button', { hasText: /^All time$/ }).click();
   const command = await page.locator('main').innerText();
   check('Command shows the sample numbers', command.includes('₦4.72M') && command.includes('₦3.38M') && command.includes('₦4.01M'), command.slice(0, 300).replace(/\n/g, ' | '));
@@ -159,6 +162,7 @@ function wrongStart(env) {
   await page.locator('form textarea').fill('How is the business doing?');
   await page.locator('form textarea').press('Enter');
   check('The AI Agent answers from the demo numbers', await until(async () => { const t = await page.locator('main').innerText(); return t.includes('INV-SMC-IKOYIROY-007') && t.includes('₦3,075,000') && t.includes('This is the demo'); }, 20000));
+  check('…for the half-year it runs in, against that half’s target', (await page.locator('main').innerText()).includes(`of your ₦25,000,000 ${half} target`));
 
   // Content: five posts with pictures, then one published to the pretend Instagram.
   await tab(page, 'Content');

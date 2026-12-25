@@ -87,7 +87,7 @@ Without these, the knowledge lives only in someone's head.
 - `suites/ai-social.js`: AI features, Content Studio and publishing, in a browser.
 - `suites/crm.js`: contacts, follow-ups, the timeline and CSV import and export, in a browser.
 - `suites/accounts-ui.js`: the Accounts and Inbox tabs on desktop and phone, in a browser.
-- `suites/full.js`: deals, invoices and payments, Setup, the backup reminder, backup and restore, the AI lock and offline use, in a browser.
+- `suites/full.js`: deals, invoices and payments, Setup, the backup reminder, backup and restore, the AI lock and offline use, in a browser, plus Command and Money moving on to a new half-year, checked on pretend dates.
 - `suites/demo.js`: `npm run demo`, used in a browser, plus proof it can't reach your keys, your `data` folder or records already in your browser.
 - `stand-ins/claude.js`, `social.js`, `media.js`, `platforms.js`: pretend versions of Claude, Buffer and webhooks, OpenAI and Cloudinary, and every platform, so the tests never touch anything real. Without them, the tests can't run.
 - `stand-ins/env.js`: the stand-ins' addresses and the pretend keys and settings, shared by the tests and the demo. Without it, neither can start the stand-ins.
@@ -106,10 +106,10 @@ Without a suite, the features it covers can break without anyone noticing.
 `index.html` holds the whole interface in one file of about 3,000 lines, split into sections. Line numbers change as the file grows, so search for the section's heading instead: each starts with a line like `/* ---------------- Command ---------------- */`.
 
 - **constants**: brands, tabs, money settings and other defaults.
-- **helpers**: money formatting in naira, dates and other small tools.
+- **helpers**: money formatting in naira, dates, the half-year periods and targets, and other small tools.
 - **data store**: how the screens read and save your records.
 - **UI atoms**: buttons, cards and windows every screen uses.
-- **Command**: the dashboard, including the backup reminder.
+- **Command**: the dashboard, including the backup reminder and the half-year revenue target.
 - **Skills → Revenue**: offers and the skill-to-offer converter.
 - **Pipeline**: deals.
 - **CRM**: contacts, follow-ups and the timeline.

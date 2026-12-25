@@ -6,7 +6,7 @@ The command centre for DJ Soulvee, Soulveetainment Media Consults, Soulvee's Emp
 
 ## What's in it
 
-- **Command**: revenue, costs, outstanding invoices, weighted pipeline and progress towards the H2 target, all in NGN.
+- **Command**: revenue, costs, outstanding invoices, weighted pipeline and progress towards the half-year's revenue target, all in NGN. It opens on the half-year you're in (H1 is January to June, H2 is July to December), moves on by itself on 1 January and 1 July, and keeps the half that just ended one tap away.
 - **Skills → Revenue**: an offer catalogue, with an AI converter that turns a skill into a priced offer. **Promote** on any offer sends it to Content.
 - **CRM**:
   - **People**: every client, lead and fan, with phone, email, WhatsApp, Instagram, Telegram and other handles, brands, tags, stage and notes. Each contact shows their deals, invoices, payments, follow-ups and a timeline of calls, meetings and notes, plus an AI summary with the next step. Import contacts from a CSV (Google Contacts, Outlook or a spreadsheet) and export them again.

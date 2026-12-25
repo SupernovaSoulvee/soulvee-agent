@@ -2,6 +2,33 @@
 
 One entry per session, newest first: what exists now, what it does, how to run it and what's next. Written so it still makes sense in a month.
 
+## 25 December 2026: Command moves on by half-year
+
+**What exists now**
+- Command and Money count money by half-year (H1 is January to June, H2 is July to December), worked out from today's date. They move on by themselves on 1 January and 1 July.
+- A revenue target for each half-year, set in Setup. Your current target counts for H2 2026.
+- 18 new automatic checks, 431 in all. 16 of them set the browser's clock to 31 December, to 00:30 on 1 January and to 1 July, in Lagos time.
+
+**What it does**
+- Command and Money open on the half you're in: H2 2026 until 31 December, then H1 2027. The choices are this half, the last half, this year and All time, so in January you'll see H1 2027, H2 2026, 2027 and All time.
+- The target card is for the half you're in. On 1 January it shows "Set target" until you enter an H1 2027 target, instead of measuring 2027 against last year's number.
+- The AI Agent's money answers use the same half-year, so in January it won't report ₦0 for "H2 2027".
+- The change follows Lagos time: at 00:30 on 1 January, Command already shows H1 2027.
+
+**How to run it**
+- Nothing to do before 1 January. Your H2 2026 target keeps showing until 31 December.
+- On 1 January, open Setup, enter the amount in "H1 2027 target (₦)" and press Save setup.
+- To look back at H2 2026, tap "H2 2026" at the top of Command or in Money's Allocate & tax.
+
+**What's next**
+1. **A "last year" view for year-end figures.** From 1 January the year choice shows 2027, so 2026 as a whole (Money's VAT and WHT totals included) is no longer one tap away. Adding a "2026" choice is a small change.
+2. **Show the demo on a phone.** The demo only opens on the computer running it.
+3. **Hold late posts** (open since November): a post that falls due while the server is off goes out as soon as it restarts, even days late.
+4. **Keep business records on the server too** (open since November), so a lost phone without a backup loses nothing.
+5. **Confirm WhatsApp's per-reply charge** (about ₦14 a reply, from press reports) on Meta's rate card before relying on WhatsApp replies at volume.
+6. **Merge pull request #6** so the main branch has everything.
+7. **Before April 2027:** move the `Dockerfile` to Node.js 24.
+
 ## 25 December 2026: npm run demo
 
 **What exists now**
